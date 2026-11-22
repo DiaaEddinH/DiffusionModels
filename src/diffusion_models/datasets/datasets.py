@@ -96,6 +96,89 @@ class HasLabelsMixin(ABC):
         return self.labels[item]
 
 
+class MultiResolutionDataset(Dataset):
+    """
+    Dataset wrapper that selects a single resolution per epoch.
+
+    Wraps multiple datasets, each representing a different resolution/size of the same type of data eg 64x64, 256x256 images.
+    At each epoch, one dataset is selected randomly, with selection probability proportional to the respective dataset sizes.
+
+    Selection can be made deterministic for a given seed and epoch, allowing reproducible sampling across training runs.
+
+    The active dataset determines the length and samples returned by this wrapper. All datasets can be normalised or denormalised simultaneously.
+
+
+    Parameters
+    ----------
+    datasets: list[BaseDataset]
+        Non-empty collection of datasets at different resolutions. The probability of selecting each dataset is proportional to its length.
+    seed : int, default=4811
+        Base random seed used for selecting the active dataset.
+    
+    Attributes
+    ----------
+    datasets : list[BaseDataset]
+        Collection of available datasets.
+    sizes : numpy.ndarray
+        Length of each dataset.
+    probs : numpy.ndarray
+        Normalised dataset sizes, used as selection probabilities.
+    seed : int
+        Base random seed.
+    active : BaseDataset
+        Currently selected dataset.
+    
+    Notes
+    -----
+    A dataset is selected only when `set_epoch` is called. Before the
+    first call, the first dataset in `datasets` is active.
+
+    The selected dataset remains active until the next call to
+    `set_epoch`. Consequently, calls to `__len__` and `__getitem__`
+    operate exclusively on the currently active dataset.
+
+    Examples
+    --------
+    >>> dataset = MultiResolutionDataset(
+    ...     datasets=[low_res_dataset, high_res_dataset],
+    ...     seed=42,
+    ... )
+    >>> dataset.set_epoch(0)
+    >>> len(dataset)
+    """    
+    def __init__(self, datasets: list[BaseDataset], seed: int = 4811):
+        super().__init__()
+        assert len(datasets) > 0, "Needs at least one dataset."
+        self.datasets = datasets
+        self.sizes = np.array([len(ds) for ds in self.datasets], dtype=float)
+        self.probs = self.sizes / self.sizes.sum()
+        self.seed = seed
+        self._active: BaseDataset = datasets[0]
+
+    def set_epoch(self, epoch: int):
+        rng = np.random.default_rng(self.seed + epoch)
+        idx = int(rng.choice(len(self.datasets), p=self.probs))
+        self._active = self.datasets[idx]
+
+    @property
+    def active(self) -> BaseDataset:
+        return self._active
+
+    def __len__(self):
+        return len(self._active)
+
+    def __getitem__(self, item):
+        return self._active[item]
+
+    def normalise(self, axis=None):
+        for ds in self.datasets:
+            ds.normalise(axis)
+
+    def denormalise(self, axis=None):
+        for ds in self.datasets:
+            ds.denormalise(axis)
+
+
 @dataclass
 class GaussianDataset(BaseDataset, ABC):
     sigma: float = field(default=0.25)
