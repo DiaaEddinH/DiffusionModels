@@ -111,7 +111,7 @@ class MultiResolutionDataset(Dataset):
     Parameters
     ----------
     datasets: list[BaseDataset]
-        Non-empty collection of datasets at different resolutions. The probability of selecting each dataset is proportional to its length.
+        Non-empty collection of datasets at different resolutions. The probability of selecting each dataset is inversely proportional to its length.
     seed : int, default=4811
         Base random seed used for selecting the active dataset.
     
@@ -152,7 +152,8 @@ class MultiResolutionDataset(Dataset):
         assert len(datasets[0]) > 0, "Needs at least one non-empty dataset."
         self.datasets = datasets
         self.sizes = np.array([len(ds) for ds in self.datasets], dtype=float)
-        self.probs = self.sizes / self.sizes.sum()
+        self.probs = 1.0 / self.sizes 
+        self.probs /= self.probs.sum()
         self.seed = seed
         self._active: BaseDataset = datasets[0]
 
@@ -160,7 +161,7 @@ class MultiResolutionDataset(Dataset):
         """
         Select the active dataset for a given epoch.
 
-        The dataset is sampled randomly, with probability proporional to its size.
+        The dataset is sampled randomly, with probability inversely proportional to its size.
         Smaller dataset are sampled more frequently.
         Selection is deterministic for a given base seed and epoch.
 
