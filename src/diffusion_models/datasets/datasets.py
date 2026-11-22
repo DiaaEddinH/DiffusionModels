@@ -149,6 +149,7 @@ class MultiResolutionDataset(Dataset):
     def __init__(self, datasets: list[BaseDataset], seed: int = 4811):
         super().__init__()
         assert len(datasets) > 0, "Needs at least one dataset."
+        assert len(datasets[0]) > 0, "Needs at least one non-empty dataset."
         self.datasets = datasets
         self.sizes = np.array([len(ds) for ds in self.datasets], dtype=float)
         self.probs = self.sizes / self.sizes.sum()
@@ -156,25 +157,55 @@ class MultiResolutionDataset(Dataset):
         self._active: BaseDataset = datasets[0]
 
     def set_epoch(self, epoch: int):
+        """
+        Select the active dataset for a given epoch.
+
+        The dataset is sampled randomly, with probability proporional to its size.
+        Smaller dataset are sampled more frequently.
+        Selection is deterministic for a given base seed and epoch.
+
+        :param epoch: Current training epoch.
+        :type epoch: int
+        """        
         rng = np.random.default_rng(self.seed + epoch)
         idx = int(rng.choice(len(self.datasets), p=self.probs))
         self._active = self.datasets[idx]
 
     @property
     def active(self) -> BaseDataset:
+        """Return the currently active dataset."""        
         return self._active
 
     def __len__(self):
+        """Return the length of the currently active dataset."""
         return len(self._active)
 
-    def __getitem__(self, item):
+    def __getitem__(self, item: int):
+        """
+        Retrieve a sample from the currently active dataset.
+
+        :param item: Index of the sample to retrieve.
+        :type item: int
+        """
         return self._active[item]
 
-    def normalise(self, axis=None):
+    def normalise(self, axis: int | tuple[int] | None=None):
+        """
+        Normalise all underlying datasets.
+
+        :param axis: Axis or axes along which normalisation is done, defaults to None.
+        :type axis: int | tuple[int] | None, optional
+        """         
         for ds in self.datasets:
             ds.normalise(axis)
 
-    def denormalise(self, axis=None):
+    def denormalise(self, axis: int | tuple[int] | None=None):
+        """
+        Reverse normalisation for all underlying datasets.
+
+        :param axis: Axis or axes along which denormalisation is done, defaults to None.
+        :type axis: int | tuple[int] | None, optional
+        """        
         for ds in self.datasets:
             ds.denormalise(axis)
 
