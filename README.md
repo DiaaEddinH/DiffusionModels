@@ -32,6 +32,11 @@ The theoretical setup follows the SDE formulation of Song et al., [*Score-Based 
 
 **Setup**
 
+Installation via pip:
+```bash
+pip install git+https://github.com/DiaaEddinH/DiffusionModels.git
+```
+Alternatively, you may install via clone:
 ```bash
 git clone https://github.com/DiaaEddinH/DiffusionModels.git
 cd DiffusionModels
